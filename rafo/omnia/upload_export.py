@@ -616,10 +616,10 @@ class OmniaUploadExport:
             upload.planned_broadcast_at,
             rsp.result.general.release_date,
         )
-        await self.__validate_online_from(
+        self.__validate_field(
             rsl,
             "Verfügbar ab (Desktop)",
-            upload,
+            await upload.available_online_from(),
             rsp.result.publishing_data.valid_from_desktop,
         )
         self.__validate_field(
@@ -628,10 +628,10 @@ class OmniaUploadExport:
             await upload.available_online_to(),
             rsp.result.publishing_data.valid_until_desktop,
         )
-        await self.__validate_online_from(
+        self.__validate_field(
             rsl,
             "Verfügbar ab (Mobil)",
-            upload,
+            await upload.available_online_from(),
             rsp.result.publishing_data.valid_from_mobile,
         )
         self.__validate_field(
@@ -641,14 +641,6 @@ class OmniaUploadExport:
             rsp.result.publishing_data.valid_until_mobile,
         )
         return rsl
-
-    @staticmethod
-    async def __validate_online_from(rsl: dict[str, str], name: str, upload: BaserowUpload, actual: Any):
-        if isinstance(actual, datetime) and await upload.is_expected_online_from(actual):
-            return
-        OmniaUploadExport.__validate_field(
-            rsl, name, await upload.available_online_from(), actual
-        )
 
     @staticmethod
     def __validate_field(rsl: dict[str, str], name: str, expected: Any, actual: Any):
