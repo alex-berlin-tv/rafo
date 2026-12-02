@@ -331,9 +331,18 @@ class OmniaUploadExport:
         self.omnia = Omnia.from_config()
         self.__notices: list[str] = []
 
-    def __check(self, rsp: Response, context: str) -> Response:
-        """Raises on Omnia errors, collects Omnia notices for the current step."""
+    def __check(
+        self, rsp: Response, context: str, tolerated_hints: tuple[str, ...] = ()
+    ) -> Response:
+        """
+        Raises on Omnia errors, collects Omnia notices for the current step.
+        Errors whose error hint is listed in `tolerated_hints` are only
+        collected as notice (the final validation still checks the result).
+        """
         if rsp.is_error():
+            if rsp.metadata.error_hint in tolerated_hints:
+                self.__notices.append(f"{context}: {rsp.describe()}")
+                return rsp
             raise OmniaApiError(context, rsp)
         if rsp.metadata.notice:
             self.__notices.append(f"{context}: {rsp.metadata.notice}")
@@ -499,6 +508,9 @@ class OmniaUploadExport:
                 StreamType.AUDIO, omnia_item_id, restrictions
             ),
             "Verfügbarkeit setzen",
+            # Omnia answers with 403 novalidcontext although the restrictions
+            # are set correctly. The validation at the end verifies them.
+            tolerated_hints=("novalidcontext",),
         )
         self.__check(
             await self.omnia.connect_show(

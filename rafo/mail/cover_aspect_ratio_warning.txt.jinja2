@@ -1,0 +1,28 @@
+{%- if dev_mode %}***rafo läuft im Entwicklungsmodus; dies ist also eine Testmail.***{% endif %}
+
+Hallo {{ producer.name }},
+
+vielen Dank für das Hochladen deiner Sendung »{{ show.episode }}« (ID: u-{{ "%05d" % episode.row_id }}) für das Format
+{{ show.name }}.
+
+Leider gibt es ein Problem mit dem von dir hochgeladenen Cover:
+
+{%- if wrong_aspect_ratio %}- Das Seitenverhältnis des Covers für Radiosendungen muss quadratisch sein. Das Bild muss
+also genau so hoch wie breit sein und damit ein Seitenverhältnis von 1:1 haben. Das hochgeladene Bild hat jedoch ein
+inkorrektes Seitenverhältnis. Das Bild hat eine Größe von {{ height }}x{{ width }}px und ein Seitenverhältnis von {{
+aspect_ratio_x }}:{{ aspect_ratio_y }}.{% endif %}
+{%- if too_small %}- Bild zu klein. Damit deine Sendung auf allen Plattformen und Geräten zur vollen Geltung kommt,
+brauchen wir ein Bild mit der Mindestauflösung von 1000x1000px {{ height }}x{{ width }}px. Optimal sind 3000x3000px.{%
+endif %}
+
+Wie geht es weiter? Du hast jetzt zwei Möglichkeiten:
+
+- Formatbild verwenden. Wenn wir nichts von dir hören, verwenden wir statt des Covers für die Sendung einfach das Bild
+das für deine Sendung in unserem System hinterlegt ist. Wenn das für dich in Ordnung ist, brauchst du also
+nichts weiter zu tun.
+- Alternative senden. Wenn du uns lieber eine neue Version des Covers schicken möchtest, antworte bitte auf diese
+Mail und hänge das Bild an.
+
+
+Vielen Dank und liebe Grüße,
+Die Sendeabwicklung von ALEX Berlin
