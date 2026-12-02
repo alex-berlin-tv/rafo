@@ -436,7 +436,7 @@ class OmniaUploadExport:
         valid_from = await upload.available_online_from()
         valid_to = await upload.available_online_to()
         attributes = {
-            "title": upload.name,
+            "title": await upload.omnia_title(),
             "description": description,
             "releasedate": Omnia.convert_dateformat(upload.planned_broadcast_at),
         }
@@ -541,7 +541,7 @@ class OmniaUploadExport:
         self.__validate_field(
             rsl,
             "Titel",
-            upload.name,
+            await upload.omnia_title(),
             rsp.result.general.title,
         )
         self.__validate_field(

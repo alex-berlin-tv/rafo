@@ -181,3 +181,9 @@ Adds the option to globally display a notification to the user. The notification
 - improvement: ffmpeg is now invoked directly via `subprocess` for the optimization step, since ffmpeg-python cannot repeat `-metadata`. A failing ffmpeg run now raises `CalledProcessError`.
 - refactor: Formatting of `ffmpeg_worker.py`.
 - refactor: Members of the `NotificationLevel` enum are now lowercase (values unchanged, so `settings.toml` stays compatible).
+
+
+## v1.5.5 – Omnia export for news
+
+- improvement: Omnia export of news segments now always uses the title `Nachrichtensendung von heute`.
+- improvement: Omnia export of news segments is available from 11:00 to 23:59 on the day of the export (instead of being derived from the planned broadcast).

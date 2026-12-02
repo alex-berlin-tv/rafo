@@ -406,12 +406,25 @@ class BaserowUpload(Table):
         show = await self.cached_show
         return show.description, False
 
+    async def omnia_title(self) -> str:
+        """
+        Title used in Omnia. News always use a fixed title, everything else the
+        name of the upload.
+        """
+        if (await self.cached_show).medium.value is ShowMedium.NEWS:
+            return "Nachrichtensendung von heute"
+        return self.name
+
     async def available_online_from(self) -> datetime:
         """
         Calculates the time at which the episode is to be published online.
         (First transmission time plus one hour, for all media including
-        podcasts.)
+        podcasts. News: today at 11:00, with "today" being the day of the
+        export.)
         """
+        if (await self.cached_show).medium.value is ShowMedium.NEWS:
+            now = datetime.now(ZoneInfo(settings.time_zone))
+            return now.replace(hour=11, minute=0, second=0, microsecond=0)
         return self.planned_broadcast_at + timedelta(hours=1)
 
     async def available_online_to(self) -> datetime:
@@ -420,8 +433,12 @@ class BaserowUpload(Table):
         Returns the UNIX epoch if the item should stay online infinitely (aka
         1.1.1970 00:00:00 UTC). For Omnia the UNIX epoch value is used to state
         that no point in time is set at all. (Radio: First transmission time
-        plus seven days and one hour. Podcasts: No default de-publication date.)
+        plus seven days and one hour. Podcasts: No default de-publication date.
+        News: today at 23:59, with "today" being the day of the export.)
         """
+        if (await self.cached_show).medium.value is ShowMedium.NEWS:
+            now = datetime.now(ZoneInfo(settings.time_zone))
+            return now.replace(hour=23, minute=59, second=0, microsecond=0)
         if (await self.cached_show).medium.value is ShowMedium.PODCAST:
             return datetime.fromtimestamp(0, timezone.utc)
         return self.planned_broadcast_at + timedelta(days=7, hours=1)
