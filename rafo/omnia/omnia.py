@@ -168,6 +168,21 @@ class Response(BaseModel):
                   list[MediaResult], None] = None
     paging: Optional[ResponsePaging] = None
 
+    def is_error(self) -> bool:
+        """True if Omnia reports the call as failed."""
+        return self.metadata.status >= 400 or bool(self.metadata.error_hint)
+
+    def describe(self) -> str:
+        """Human readable summary of status, error hint and notice."""
+        parts = [f"HTTP-Status {self.metadata.status}"]
+        if self.metadata.error_hint:
+            parts.append(f"Fehlerhinweis: {self.metadata.error_hint}")
+        if self.metadata.notice:
+            parts.append(f"Hinweis: {self.metadata.notice}")
+        if self.metadata.called_with:
+            parts.append(f"Aufruf: {self.metadata.called_with}")
+        return "; ".join(parts)
+
 
 class Omnia:
     def __init__(

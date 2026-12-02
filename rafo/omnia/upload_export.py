@@ -44,6 +44,14 @@ class OmniaIDNotEmptyError(Exception):
         self.omnia_id = omnia_id
 
 
+class OmniaApiError(Exception):
+    """Thrown when Omnia reports a failed API call."""
+
+    def __init__(self, context: str, response: Response):
+        self.response = response
+        super().__init__(f"Omnia meldet einen Fehler bei '{context}': {response.describe()}")
+
+
 class OmniaShow(BaseModel):
     """Information related to a show which is needed."""
     item_id: int
@@ -321,6 +329,20 @@ class OmniaUploadExport:
     def __init__(self, row_id: int):
         self.row_id = row_id
         self.omnia = Omnia.from_config()
+        self.__notices: list[str] = []
+
+    def __check(self, rsp: Response, context: str) -> Response:
+        """Raises on Omnia errors, collects Omnia notices for the current step."""
+        if rsp.is_error():
+            raise OmniaApiError(context, rsp)
+        if rsp.metadata.notice:
+            self.__notices.append(f"{context}: {rsp.metadata.notice}")
+        return rsp
+
+    def __finish(self, ntf):
+        """Marks the step's notification as warning if Omnia sent notices."""
+        notices, self.__notices = self.__notices, []
+        return ntf.with_omnia_notices(notices) if notices else ntf
 
     async def run(self):
         ntf_class = InitNotification
@@ -332,7 +354,7 @@ class OmniaUploadExport:
             ntf_class = FetchShowNotification
             yield ntf_class.running().to_message()
             omnia_show = await self.__fetch_omnia_show(upload)
-            yield ntf_class.done(omnia_show).to_message()
+            yield self.__finish(ntf_class.done(omnia_show)).to_message()
 
             ntf_class = CheckRefnrNotification
             yield ntf_class.running(upload.ref_nr()).to_message()
@@ -345,19 +367,19 @@ class OmniaUploadExport:
             ntf_class = UploadNotification
             yield ntf_class.running().to_message()
             omnia_item_id, data = await self.__upload_file(upload)
-            yield ntf_class.done(data).to_message()
+            yield self.__finish(ntf_class.done(data)).to_message()
 
             ntf_class = MetadataNotification
             yield ntf_class.running(omnia_item_id).to_message()
             data = await self.__set_metadata(
                 omnia_item_id, omnia_show.item_id, upload
             )
-            yield ntf_class.done(omnia_item_id, data).to_message()
+            yield self.__finish(ntf_class.done(omnia_item_id, data)).to_message()
 
             ntf_class = CoverNotification
             yield ntf_class.running().to_message()
             cover_info = await self.__set_cover(omnia_item_id, upload)
-            yield ntf_class.done(cover_info).to_message()
+            yield self.__finish(ntf_class.done(cover_info)).to_message()
 
             ntf_class = UpdateBaserowEntryNotification
             yield ntf_class.running(omnia_item_id).to_message()
@@ -391,7 +413,10 @@ class OmniaUploadExport:
             raise ValueError(
                 f"omnia ID of show '{show.name}' (ID {show.row_id}) in Baserow is not set"
             )
-        rsp = await self.omnia.by_id(StreamType.SHOW, show.omnia_id, True)
+        rsp = self.__check(
+            await self.omnia.by_id(StreamType.SHOW, show.omnia_id, True),
+            "Format abrufen",
+        )
         return OmniaShow.from_omnia_response(rsp)
 
     async def __check_ref_nr(self, ref_nr: str) -> Optional[dict[str, str]]:
@@ -416,7 +441,7 @@ class OmniaUploadExport:
         if file.url is None:
             raise ValueError("first upload field entry has no url")
 
-        rsp = await self.omnia.upload_by_url(
+        rsp = self.__check(await self.omnia.upload_by_url(
             StreamType.AUDIO,
             file.url,
             True,
@@ -425,7 +450,7 @@ class OmniaUploadExport:
             ref_nr=upload.ref_nr(),
             auto_publish=True,
             notes=upload.comment_producer,
-        )
+        ), "Element anlegen")
         if not isinstance(rsp.result, ManagementResult):
             raise ValueError(
                 "'result' field in response is not of type ManagementResult"
@@ -465,20 +490,30 @@ class OmniaUploadExport:
         else:
             valid_to_info = "KEIN Depublikationsdatum gesetzt"
 
-        await self.omnia.update(StreamType.AUDIO, omnia_item_id, attributes)
-        await self.omnia.update_restrictions(
-            StreamType.AUDIO,
-            omnia_item_id,
-            restrictions
+        self.__check(
+            await self.omnia.update(StreamType.AUDIO, omnia_item_id, attributes),
+            "Metadaten setzen",
         )
-        await self.omnia.connect_show(
-            StreamType.AUDIO, omnia_item_id, omnia_show_id
+        self.__check(
+            await self.omnia.update_restrictions(
+                StreamType.AUDIO, omnia_item_id, restrictions
+            ),
+            "Verfügbarkeit setzen",
+        )
+        self.__check(
+            await self.omnia.connect_show(
+                StreamType.AUDIO, omnia_item_id, omnia_show_id
+            ),
+            "Format verknüpfen",
         )
         connected_shows: list[str] = [str(omnia_show_id)]
         if (await upload.cached_show).is_radio():
             for show_id in settings.shows_for_all_upload_exports:
-                await self.omnia.connect_show(
-                    StreamType.AUDIO, omnia_item_id, show_id
+                self.__check(
+                    await self.omnia.connect_show(
+                        StreamType.AUDIO, omnia_item_id, show_id
+                    ),
+                    f"Format {show_id} verknüpfen",
                 )
                 connected_shows.append(str(show_id))
         return {
@@ -518,7 +553,10 @@ class OmniaUploadExport:
                     f"url in cover field of show element in Baserow with ID {show.row_id} is None"
                 )
             source = CoverSource.SHOW
-        await self.omnia.update_cover(StreamType.AUDIO, omnia_item_id, url)
+        self.__check(
+            await self.omnia.update_cover(StreamType.AUDIO, omnia_item_id, url),
+            "Cover setzen",
+        )
         return CoverInfo(
             source=source,
             thumbnail="",

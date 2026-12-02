@@ -122,6 +122,17 @@ class Notification(BaseModel):
             copy_values=None,
         )
 
+    def with_omnia_notices(self: T, notices: list[str]) -> T:
+        """Turns a finished notification into a warning carrying Omnia notices."""
+        items = dict(self.items or {})
+        for i, notice in enumerate(notices, start=1):
+            items[f"Omnia-Hinweis {i}" if len(notices) > 1 else "Omnia-Hinweis"] = notice
+        return self.model_copy(update={
+            "state": NotificationState.WARNING,
+            "title": f"{self.title} (mit Hinweis von Omnia)",
+            "items": items,
+        })
+
     @classmethod
     def _error(cls, title: str, description: str, items: Optional[dict[str, str]]):
         return cls(
