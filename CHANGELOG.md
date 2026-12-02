@@ -173,3 +173,10 @@ Adds the option to globally display a notification to the user. The notification
 ## v1.5.3 – Updated form texts
 
 - improvement: Updated form texts.
+
+
+## v1.5.4 – Richer audio metadata
+
+- improvement: Metadata of optimized audio files reworked. `title` is now the show name, `artist` the person name, `track` the file name. New tags: `year`, `filename` and `comment` (upload entry, planned broadcast, upload date, person and show). `date` is now ISO formatted.
+- improvement: ffmpeg is now invoked directly via `subprocess` for the optimization step, since ffmpeg-python cannot repeat `-metadata`. A failing ffmpeg run now raises `CalledProcessError`.
+- refactor: Formatting of `ffmpeg_worker.py`.
