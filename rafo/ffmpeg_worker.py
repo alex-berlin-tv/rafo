@@ -268,7 +268,7 @@ class Optimize:
     def __comment(self) -> str:
         return f"""
 Upload entry: {self.__upload.row_id}
-Planned broadcast: {self.__upload.planned_broadcast_at.strftime("%d.%m.%Y %H:%M") if self.__upload.planned_broadcast_at else "N/A"}
+Planned broadcast: {self.__upload.planned_broadcast_at.strftime("%d.%m.%Y %H:%M")}
 Uploaded: {self.__upload.created_at.strftime("%d.%m.%Y %H:%M") if self.__upload.created_at else "N/A"}
 Person: {self.__person.name} (p-{self.__person.row_id:03})
 Show: {self.__show.name} (s-{self.__show.row_id:03})
