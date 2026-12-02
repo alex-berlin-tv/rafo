@@ -409,11 +409,9 @@ class BaserowUpload(Table):
     async def available_online_from(self) -> datetime:
         """
         Calculates the time at which the episode is to be published online.
-        (Radio: First transmission time plus one hour. Podcasts: Is first
-        transmission time.)
+        (First transmission time plus one hour, for all media including
+        podcasts.)
         """
-        if (await self.cached_show).medium is ShowMedium.PODCAST:
-            return self.planned_broadcast_at
         return self.planned_broadcast_at + timedelta(hours=1)
 
     async def available_online_to(self) -> datetime:
