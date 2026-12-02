@@ -43,7 +43,8 @@ sample_rate = 44100
 # or rapid.
 audio_crop_allowance = 0.5
 
-# A list of Omnia Show id's which each upload export to Omnia should be linked to.
+# A list of Omnia Show id's which each upload export of radio shows and news to
+# Omnia should be linked to.
 shows_for_all_upload_exports = [4071]
 # When development mode is enabled, the form displays a button that allows for
 # quick filling with test data. Additionally, the test mode is noted in the

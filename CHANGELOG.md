@@ -197,3 +197,8 @@ Adds the option to globally display a notification to the user. The notification
 - fix: Omnia answers "Verfügbarkeit setzen" (`updaterestrictions`) with HTTP 403 `novalidcontext` although the availability is set correctly. This error no longer aborts the export but is shown as a warning; the final validation still verifies the availability on Omnia.
 - fix: Uploads without a cover no longer store an empty (0 byte) file in the `Cover` field. The browser sends an empty file part for an unselected file input, which was treated as a cover. Omnia rejected such a cover with `operationnotpossible` (HTTP 403).
 - fix: Omnia export ignores empty cover files and falls back to the show's default cover (also for already existing uploads).
+
+
+## v1.5.7 – Additional shows for news
+
+- improvement: The Omnia shows defined in `shows_for_all_upload_exports` are now linked to news exports as well, not only to radio shows.

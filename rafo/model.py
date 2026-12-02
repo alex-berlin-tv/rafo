@@ -114,6 +114,12 @@ class BaserowShow(Table):
             return False
         return "Radio" == self.medium.value
 
+    def is_news(self) -> bool:
+        """Returns whether the medium of the given show is News."""
+        if self.medium is None:
+            return False
+        return ShowMedium.NEWS == self.medium.value
+
     def colloquial_inline_medium_name(self) -> str:
         """
         Colloquial designation of the media type for the body text in the mails.

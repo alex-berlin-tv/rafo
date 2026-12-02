@@ -519,7 +519,8 @@ class OmniaUploadExport:
             "Format verknüpfen",
         )
         connected_shows: list[str] = [str(omnia_show_id)]
-        if (await upload.cached_show).is_radio():
+        show = await upload.cached_show
+        if show.is_radio() or show.is_news():
             for show_id in settings.shows_for_all_upload_exports:
                 self.__check(
                     await self.omnia.connect_show(
