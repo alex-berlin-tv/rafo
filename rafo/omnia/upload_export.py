@@ -4,6 +4,8 @@ Handles the export of upload entries from Baserow.
 
 from datetime import datetime
 import enum
+import re
+import unicodedata
 from typing import Any, Optional
 
 from pydantic.main import BaseModel
@@ -15,6 +17,20 @@ from rafo.model import BaserowUpload, UploadState, UploadStates
 
 
 DATE_FORMAT = "%d.%m.%Y %H:%M"
+
+
+def _normalize_text(value: str) -> str:
+    """
+    Normalizes a string for comparison. Omnia may store invisible or control
+    characters differently (newlines, paragraph separators, non-breaking or
+    zero-width spaces, ...), so those must not cause a mismatch.
+    """
+    value = unicodedata.normalize("NFKC", value)
+    # Drop invisible format characters (zero-width space, soft hyphen, BOM, ...).
+    value = "".join(c for c in value if unicodedata.category(c) != "Cf")
+    # Collapse any whitespace/control run (incl. \n, \r, \t, U+2028/2029) into one space.
+    value = re.sub(r"[\s\x00-\x1f\x7f]+", " ", value)
+    return value.strip()
 
 
 class OmniaIDNotEmptyError(Exception):
@@ -591,6 +607,12 @@ class OmniaUploadExport:
     @staticmethod
     def __validate_field(rsl: dict[str, str], name: str, expected: Any, actual: Any):
         if expected == actual:
+            return
+        if (
+            isinstance(expected, str)
+            and isinstance(actual, str)
+            and _normalize_text(expected) == _normalize_text(actual)
+        ):
             return
         if isinstance(expected, datetime) and isinstance(actual, datetime):
             unix_epoch = datetime.fromtimestamp(0)

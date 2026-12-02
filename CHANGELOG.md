@@ -187,3 +187,4 @@ Adds the option to globally display a notification to the user. The notification
 
 - improvement: Omnia export of news segments now always uses the title `Nachrichtensendung von heute`.
 - improvement: Omnia export of news segments is available from 11:00 to 23:59 on the day of the export (instead of being derived from the planned broadcast).
+- fix: Validation of the Omnia export is now robust against differing whitespace and invisible characters (newlines, paragraph separators, non-breaking or zero-width spaces). Text fields such as title and description are normalized before they are compared, so no false "Eintrag auf Omnia nicht korrekt" warnings are raised.
