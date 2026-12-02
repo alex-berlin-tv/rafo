@@ -419,13 +419,29 @@ class BaserowUpload(Table):
         """
         Calculates the time at which the episode is to be published online.
         (First transmission time plus one hour, for all media including
-        podcasts. News: today at 11:00, with "today" being the day of the
-        export.)
+        podcasts. News: today at 11:00 or the time of the export if that is
+        later.)
         """
         if (await self.cached_show).medium.value is ShowMedium.NEWS:
             now = datetime.now(ZoneInfo(settings.time_zone))
-            return now.replace(hour=11, minute=0, second=0, microsecond=0)
+            start = now.replace(hour=11, minute=0, second=0, microsecond=0)
+            # Omnia seems to reject a start in the past, so never go below now.
+            return max(start, now.replace(second=0, microsecond=0))
         return self.planned_broadcast_at + timedelta(hours=1)
+
+    async def is_expected_online_from(self, actual: datetime) -> bool:
+        """
+        True if `actual` matches `available_online_from`. News use the time of
+        the export (not reproducible later), so any start from 11:00 until now
+        is accepted for them.
+        """
+        if (await self.cached_show).medium.value is ShowMedium.NEWS:
+            now = datetime.now(ZoneInfo(settings.time_zone))
+            start = now.replace(hour=11, minute=0, second=0, microsecond=0)
+            if actual.tzinfo is None:
+                actual = actual.replace(tzinfo=now.tzinfo)
+            return start <= actual <= now
+        return actual == await self.available_online_from()
 
     async def available_online_to(self) -> datetime:
         """
