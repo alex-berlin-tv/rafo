@@ -190,6 +190,10 @@ Adds the option to globally display a notification to the user. The notification
 - fix: Validation of the Omnia export is now robust against differing whitespace and invisible characters (newlines, paragraph separators, non-breaking or zero-width spaces). Text fields such as title and description are normalized before they are compared, so no false "Eintrag auf Omnia nicht korrekt" warnings are raised.
 - improvement: Errors and notices returned by Omnia (HTTP status ≥ 400, `errorhint`, `notice`) are now shown in the export frontend. Failed calls abort the respective step with the Omnia message instead of silently reporting success (e.g. "Cover gesetzt" although Omnia rejected the cover). Notices turn the step into a warning.
 - fix: Removed a dead podcast branch in `available_online_from`. Behaviour is unchanged: podcasts are still available online one hour after first transmission.
+
+
+## v1.5.6 – Omnia export fixes
+
 - fix: Omnia answers "Verfügbarkeit setzen" (`updaterestrictions`) with HTTP 403 `novalidcontext` although the availability is set correctly. This error no longer aborts the export but is shown as a warning; the final validation still verifies the availability on Omnia.
 - fix: Uploads without a cover no longer store an empty (0 byte) file in the `Cover` field. The browser sends an empty file part for an unselected file input, which was treated as a cover. Omnia rejected such a cover with `operationnotpossible` (HTTP 403).
 - fix: Omnia export ignores empty cover files and falls back to the show's default cover (also for already existing uploads).
