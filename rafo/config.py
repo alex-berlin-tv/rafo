@@ -112,10 +112,10 @@ class Settings:
 
 
 class NotificationLevel(str, enum.Enum):
-    INFO = "info"
-    SUCCESS = "success"
-    WARN = "warn"
-    ERROR = "error"
+    info = "info"
+    success = "success"
+    warn = "warn"
+    error = "error"
 
 
 @typed_settings.settings
