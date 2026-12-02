@@ -209,7 +209,9 @@ async def upload_file(
     file_path.rename(file_path_with_extension)
     file_path = file_path_with_extension
 
-    if cover_target.multipart_filename is not None:
+    # Browsers send an empty file part (empty filename, no content) for an
+    # unselected file input, so a missing cover must be detected by content.
+    if cover_target.multipart_filename and cover_path.exists() and cover_path.stat().st_size > 0:
         cover_path_with_extension = cover_path.with_suffix(
             Path(cover_target.multipart_filename).suffix)
         cover_path.rename(cover_path_with_extension)

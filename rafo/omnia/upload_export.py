@@ -538,12 +538,17 @@ class OmniaUploadExport:
         }
 
     async def __set_cover(self, omnia_item_id: int, upload: BaserowUpload) -> CoverInfo:
-        if upload.cover is not None and len(upload.cover.root) > 0:
-            if len(upload.cover.root) != 1:
+        # Empty files (0 bytes) can be left behind by uploads without a cover,
+        # they are not usable and must be treated as "no cover".
+        upload_covers = [
+            f for f in upload.cover.root if f.size != 0
+        ] if upload.cover is not None else []
+        if len(upload_covers) > 0:
+            if len(upload_covers) != 1:
                 raise ValueError(
-                    f"upload element in Baserow with ID {upload.row_id} has more than one cover set (got {len(upload.cover.root)} instead)"
+                    f"upload element in Baserow with ID {upload.row_id} has more than one cover set (got {len(upload_covers)} instead)"
                 )
-            url = upload.cover.root[0].url
+            url = upload_covers[0].url
             if url is None:
                 raise ValueError(
                     f"url in cover field of upload element in Baserow with ID {upload.row_id} is None"
