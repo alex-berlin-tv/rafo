@@ -1,9 +1,15 @@
 import enum
 from pathlib import Path
 
+from starlette.concurrency import run_in_threadpool
+
 from .config import settings
 from .log import logger
 from .model import BaserowUpload, ShowMedium
+
+
+# Max. seconds for the ntfy request, so a hanging server can not block rafo.
+NTFY_TIMEOUT_SECONDS = 10
 
 
 class MessagePriority(str, enum.Enum):
@@ -61,7 +67,8 @@ class Message:
         else:
             data = self.message.encode("utf-8")
 
-        requests.post(f"{self.ntfy_url}/{self.topic}", data=data, headers=headers)
+        requests.post(f"{self.ntfy_url}/{self.topic}", data=data, headers=headers,
+                      timeout=NTFY_TIMEOUT_SECONDS)
         print(f"Sent notification to {self.topic} with title {self.title} and message {self.message}")
 
 
@@ -79,5 +86,8 @@ class Ntfy:
             return
         title = f"u-{upload.row_id:05d}: Neuer Nachrichtensendung {show.name}"
         message = f"Ein neuer Nachrichtensendung für {show.name} von {uploader.name} wurde eingereicht."
-        Message(title, message, priority=MessagePriority.LOW, tags=["newspaper"]).send()
+        await run_in_threadpool(
+            Message(title, message, priority=MessagePriority.LOW,
+                    tags=["newspaper"]).send
+        )
     

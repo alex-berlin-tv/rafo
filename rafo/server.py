@@ -1,5 +1,6 @@
 import datetime
 from pathlib import Path
+import shutil
 import tempfile
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -151,18 +152,65 @@ class MaxBodySizeValidator:
             raise MaxBodySizeException(self.body_len)
 
 
+async def _notify_safely(notify, upload: BaserowUpload):
+    """
+    Runs a notification (mail, ntfy) so that a failure is only logged. It must
+    neither affect the upload nor stop the other notifications.
+    """
+    try:
+        await notify(upload)
+    except Exception:
+        logger.exception(
+            f"Notification {getattr(notify, '__qualname__', notify)} failed for upload {upload.row_id}")
+
+
 @app.post("/api/upload/{uuid}")
 async def upload_file(
     request: Request,
     uuid: str,
     background_tasks: BackgroundTasks,
 ):
-    max_file_size = 1024 * 1024 * 1024 * settings.max_file_size
-    body_validator = MaxBodySizeValidator(max_file_size)
     # TODO: Change this to tmp folder
-    uuid = str(uuid4())
     temp_folder = Path(tempfile.mkdtemp())
     logger.debug(f"Temp folder {temp_folder} created")
+    try:
+        return await _receive_upload(request, temp_folder, background_tasks)
+    except HTTPException as e:
+        if e.status_code < 500:
+            # Rejected input, the client still has the original file.
+            _remove_temp_folder(temp_folder)
+        else:
+            logger.error(
+                f"Upload failed early ({e.status_code}), temp folder {temp_folder} is kept")
+        raise
+    except Exception:
+        # Server side failure before the raw file was uploaded, the temp folder
+        # may hold the only copy of the upload. Keep it and log where it is.
+        logger.exception(
+            f"Upload failed early, temp folder {temp_folder} is kept")
+        raise
+
+
+def _remove_temp_folder(temp_folder: Path):
+    try:
+        shutil.rmtree(temp_folder)
+    except Exception as e:
+        logger.warning(f"Could not remove temp folder {temp_folder}: {e!r}")
+
+
+async def _receive_upload(
+    request: Request,
+    temp_folder: Path,
+    background_tasks: BackgroundTasks,
+):
+    """
+    Receives the upload and hands it to the background tasks. If this raises,
+    `upload_file` decides what happens with the temp folder. Once `run_all` is
+    registered, the folder belongs to the `FileWorker`.
+    """
+    max_file_size = 1024 * 1024 * 1024 * settings.max_file_size
+    body_validator = MaxBodySizeValidator(max_file_size)
+    uuid = str(uuid4())
     file_path = Path(temp_folder, uuid)
     file_target = FileTarget(
         str(file_path), validator=MaxSizeValidator(max_file_size))
@@ -256,10 +304,10 @@ async def upload_file(
     mail = Mail.from_settings()
     ntfy = Ntfy()
     background_tasks.add_task(worker.run_all)
-    background_tasks.add_task(mail.send_on_upload_internal, upload)
-    background_tasks.add_task(mail.send_on_upload_external, upload)
-    background_tasks.add_task(mail.send_on_upload_supervisor, upload)
-    background_tasks.add_task(ntfy.send_on_upload_internal, upload)
+    background_tasks.add_task(_notify_safely, mail.send_on_upload_internal, upload)
+    background_tasks.add_task(_notify_safely, mail.send_on_upload_external, upload)
+    background_tasks.add_task(_notify_safely, mail.send_on_upload_supervisor, upload)
+    background_tasks.add_task(_notify_safely, ntfy.send_on_upload_internal, upload)
     return {
         "success": True,
     }

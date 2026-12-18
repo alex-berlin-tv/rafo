@@ -7,6 +7,10 @@ from ..model import BaserowPerson, BaserowUpload, UploadState, ShowMedium
 
 import emails
 import jinja2
+from starlette.concurrency import run_in_threadpool
+
+# Max. seconds for connecting/talking to the SMTP server, so it can not hang forever.
+SMTP_TIMEOUT_SECONDS = 30
 
 
 class Mail:
@@ -52,6 +56,7 @@ class Mail:
                 "host": self.host,
                 "port": self.port,
                 "ssl": True,
+                "timeout": SMTP_TIMEOUT_SECONDS,
                 "user": self.user,
                 "password": self.password,
             }
@@ -85,7 +90,8 @@ class Mail:
             "new_upload_internal.txt.jinja2").render(data)
         html = self.__get_template(
             "new_upload_internal.html.jinja2").render(data)
-        self.send(
+        await run_in_threadpool(
+            self.send,
             settings.on_upload_mail,
             f"{self.__test()}u-{upload.row_id:05d}: Neuer Upload {show.name}",
             html,
@@ -112,7 +118,8 @@ class Mail:
             "new_upload_producer.txt.jinja2").render(data)
         html = self.__get_template(
             "new_upload_producer.html.jinja2").render(data)
-        self.send(
+        await run_in_threadpool(
+            self.send,
             uploader.email,
             f"{self.__test()}Sendung erfolgreich hochgeladen",
             html,
@@ -142,7 +149,8 @@ class Mail:
                 "new_upload_internal.txt.jinja2").render(data)
             html = self.__get_template(
                 "new_upload_internal.html.jinja2").render(data)
-            self.send(
+            await run_in_threadpool(
+                self.send,
                 supervisor.email,
                 f"{self.__test()}u-{upload.row_id:05d}: Neuer Upload für {show.name} (Information für Betreuungsperson)",  # noqa
                 html,

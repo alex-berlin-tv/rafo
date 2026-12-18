@@ -208,3 +208,6 @@ Adds the option to globally display a notification to the user. The notification
 
 - fix: Uploads without a cover left a background task spinning forever at 100 % CPU (`delete_temp_folder_on_completion` waited in a busy loop for four workers, but the cover worker did not count itself when there was no cover). Since v1.5.6 this happened on every upload without a cover, which made the service slower over time, kept it from stopping cleanly and left the temp folders (including the uploaded audio) in `/tmp`.
 - fix: The temp folder of an upload is now always removed after processing, also if a processing step fails. All steps run in one background task (`FileWorker.run_all`) instead of five tasks synchronised by a counter.
+- fix: If the raw file upload to Baserow fails, the temp folder (the only copy of the upload) is kept and its path is logged instead of being deleted. Errors while removing the temp folder are logged as warning instead of being ignored.
+- fix: Early errors in the upload endpoint (before the background processing starts) no longer leave temp folders behind for rejected input (HTTP 4xx); after server-side failures the folder is kept and logged.
+- fix: Mail and ntfy notifications now run in a thread pool with timeouts (SMTP 30 s, ntfy 10 s) and a failing notification is only logged.

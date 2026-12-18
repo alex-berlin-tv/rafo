@@ -111,23 +111,42 @@ class FileWorker:
 
     async def run_all(self):
         """
-        Runs all file processing steps one after another and always removes the
-        temp folder afterwards, even if a step fails or there is no cover.
+        Runs all file processing steps one after another.
 
         The steps run sequentially on purpose, so there is no need to wait for
         them (a busy-wait here once kept a thread spinning forever).
+
+        The temp folder is only removed after the raw file was uploaded
+        successfully (it is the only copy of the upload until then). If
+        `upload_raw` fails, the folder is kept and its path is logged. Failures
+        in later steps still clean up, as the raw file is stored in Baserow.
         """
+        raw_uploaded = False
         try:
             await run_in_threadpool(self.upload_raw)
+            raw_uploaded = True
             await run_in_threadpool(self.upload_cover)
             await self.generate_waveform()
             await self.optimize_file()
         finally:
-            await run_in_threadpool(self.delete_temp_folder)
+            if raw_uploaded:
+                await run_in_threadpool(self.delete_temp_folder)
+            else:
+                logger.error(
+                    f"Raw file upload failed, temp folder {self.temp_folder} "
+                    "is kept as it holds the only copy of the upload"
+                )
 
     def delete_temp_folder(self):
+        """Removes the temp folder. Errors are logged as warning, never raised."""
         logger.debug(f"Delete temp folder {self.temp_folder}")
-        shutil.rmtree(self.temp_folder, ignore_errors=True)
+        try:
+            shutil.rmtree(self.temp_folder)
+        except FileNotFoundError:
+            pass
+        except Exception as e:
+            logger.warning(
+                f"Could not remove temp folder {self.temp_folder}: {e!r}")
 
     def __upload_named_file(
         self,
