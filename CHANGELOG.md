@@ -202,3 +202,9 @@ Adds the option to globally display a notification to the user. The notification
 ## v1.5.7 – Additional shows for news
 
 - improvement: The Omnia shows defined in `shows_for_all_upload_exports` are now linked to news exports as well, not only to radio shows.
+
+
+## v1.5.8 – Fix endless busy-wait after uploads
+
+- fix: Uploads without a cover left a background task spinning forever at 100 % CPU (`delete_temp_folder_on_completion` waited in a busy loop for four workers, but the cover worker did not count itself when there was no cover). Since v1.5.6 this happened on every upload without a cover, which made the service slower over time, kept it from stopping cleanly and left the temp folders (including the uploaded audio) in `/tmp`.
+- fix: The temp folder of an upload is now always removed after processing, also if a processing step fails. All steps run in one background task (`FileWorker.run_all`) instead of five tasks synchronised by a counter.

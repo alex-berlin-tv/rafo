@@ -1,7 +1,8 @@
 from pathlib import Path
 import shutil
-import threading
 from typing import Optional
+
+from starlette.concurrency import run_in_threadpool
 
 from rafo.baserow_orm import File, FileField
 from rafo.ffmpeg_worker import Metadata, Optimize, Silence, Waveform
@@ -15,23 +16,17 @@ class FileWorker:
         self.cover_file = cover_file
         self.temp_folder = temp_folder
         self.upload = upload
-        self.count_lock = threading.Lock()
-        self.finished_workers = 0
         self.__file_name_prefix: Optional[str] = None
 
     def upload_raw(self):
         logger.debug(f"About to upload raw file {self.raw_file}")
         self.__upload_named_file(self.raw_file, "raw", "source_file")
-        with self.count_lock:
-            self.finished_workers += 1
 
     def upload_cover(self):
         if self.cover_file is None:
             logger.debug("No cover file available to be uploaded")
             return
         self.__upload_named_file(self.cover_file, "cover", "cover")
-        with self.count_lock:
-            self.finished_workers += 1
 
     async def generate_waveform(
         self,
@@ -54,8 +49,6 @@ class FileWorker:
             )
             self.__upload_named_file(output_path, "waveform", "waveform")
         except Exception:
-            with self.count_lock:
-                self.finished_workers += 1
             await self.upload.update_state(
                 UploadStates.WAVEFORM_PREFIX,
                 UploadState.WAVEFORM_ERROR,
@@ -73,8 +66,6 @@ class FileWorker:
             )
         logger.info(
             f"Waveform generated for {self.raw_file} and written to {output_path}")
-        with self.count_lock:
-            self.finished_workers += 1
 
     async def optimize_file(self):
         await self.upload.update_state(
@@ -116,18 +107,27 @@ class FileWorker:
                 UploadStates.OPTIMIZATION_PREFIX,
                 UploadState.OPTIMIZATION_ERROR,
             )
-            with self.count_lock:
-                self.finished_workers += 1
             raise
 
-        with self.count_lock:
-            self.finished_workers += 1
+    async def run_all(self):
+        """
+        Runs all file processing steps one after another and always removes the
+        temp folder afterwards, even if a step fails or there is no cover.
 
-    def delete_temp_folder_on_completion(self):
-        while self.finished_workers != 4:
-            pass
+        The steps run sequentially on purpose, so there is no need to wait for
+        them (a busy-wait here once kept a thread spinning forever).
+        """
+        try:
+            await run_in_threadpool(self.upload_raw)
+            await run_in_threadpool(self.upload_cover)
+            await self.generate_waveform()
+            await self.optimize_file()
+        finally:
+            await run_in_threadpool(self.delete_temp_folder)
+
+    def delete_temp_folder(self):
         logger.debug(f"Delete temp folder {self.temp_folder}")
-        shutil.rmtree(self.temp_folder)
+        shutil.rmtree(self.temp_folder, ignore_errors=True)
 
     def __upload_named_file(
         self,
